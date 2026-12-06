@@ -1,5 +1,6 @@
 """Run: .venv/bin/python tests/test_indexer.py"""
 import logging
+import multiprocessing
 import os
 import sqlite3
 import sys
@@ -7,6 +8,8 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if sys.platform == "darwin":  # macOS starts pool workers by spawn, which runs this whole script again in each
+    multiprocessing.set_start_method("fork")
 tmp = tempfile.TemporaryDirectory()
 os.environ["BASKET_USER_DB"] = os.path.join(tmp.name, "user.db")  # never the household's own user.db
 
@@ -17,8 +20,9 @@ from app import trust  # noqa: E402
 
 logging.getLogger("indexer").setLevel(logging.CRITICAL)  # the failing-confirm case logs a traceback on purpose
 # the run fixtures below are dated 2026-11-05: judge freshness as of that day, or they go stale and the test fails
-_cutoff = trust.fresh_cutoff
+_cutoff, _ncutoff = trust.fresh_cutoff, trust.names_cutoff
 trust.fresh_cutoff = lambda now=None: _cutoff(now or time.mktime((2026, 11, 5, 12, 0, 0, 0, 0, -1)))
+trust.names_cutoff = lambda now=None: _ncutoff(now or time.mktime((2026, 11, 5, 12, 0, 0, 0, 0, -1)))
 
 NOW = int(time.strftime("%Y%m%d%H%M"))
 FAR = 299912312359  # a store whose prices never go stale
